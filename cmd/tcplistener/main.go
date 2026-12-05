@@ -18,19 +18,20 @@ func getLinesChannel(f io.ReadCloser) <-chan string {
 		line := ""
 		data := make([]byte, 8)
 		for {
-			chunk, err := f.Read(data)
-			if chunk == 0 || err != nil {
+			n, err := f.Read(data)
+			if n == 0 || err != nil {
 				break
 			}
 
-			data = data[:chunk]
-			if i := bytes.IndexByte(data, '\n'); i != -1 {
-				line += string(data[:i])
-				data = data[i+1:]
+			chunk := data[:n]
+
+			if i := bytes.IndexByte(chunk, '\n'); i != -1 {
+				line += string(chunk[:i])
+				chunk = chunk[i+1:]
 				out <- line
 				line = ""
 			}
-			line += string(data)
+			line += string(chunk)
 		}
 		if len(line) != 0 {
 			out <- line
