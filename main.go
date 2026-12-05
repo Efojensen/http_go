@@ -23,6 +23,7 @@ func getLinesChannel(f io.ReadCloser) <-chan string {
 				break
 			}
 
+			data = data[:chunk]
 			if i := bytes.IndexByte(data, '\n'); i != -1 {
 				line += string(data[:i])
 				data = data[i+1:]
