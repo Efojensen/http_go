@@ -1,46 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
-	"io"
 	"log"
 	"net"
+
+	"github.com/EfoJensen/http_go/internal/request"
 )
-
-func getLinesChannel(f io.ReadCloser) <-chan string {
-	out := make(chan string, 1)
-
-	go func() {
-		defer f.Close()
-		defer close(out)
-
-		line := ""
-		data := make([]byte, 8)
-		for {
-			n, err := f.Read(data)
-			if n == 0 || err != nil {
-				break
-			}
-
-			chunk := data[:n]
-
-			if i := bytes.IndexByte(chunk, '\n'); i != -1 {
-				line += string(chunk[:i])
-				chunk = chunk[i+1:]
-				out <- line
-				line = ""
-			}
-			line += string(chunk)
-		}
-		if len(line) != 0 {
-			out <- line
-		}
-
-	}()
-
-	return out
-}
 
 func main() {
 	listener, err := net.Listen("tcp", ":42069")
@@ -49,12 +15,21 @@ func main() {
 	}
 
 	for {
+		// Here, conn implements both the Reader and Writer interfaces and via Golang's
+		// implicit design, we can treat it as a Reader and as a Writer
 		conn, err := listener.Accept()
 		if err != nil {
 			log.Fatal("error: ", err)
 		}
-		for line := range getLinesChannel(conn) {
-			fmt.Printf("read: %s\n", line)
+
+		r, err := request.RequestFromReader(conn)
+		if err != nil {
+			log.Fatal("err: ", err)
 		}
+
+		fmt.Printf("Request line:\n")
+		fmt.Printf("- Method: %s\n", r.RequestLine.Method)
+		fmt.Printf("- Target: %s:\n", r.RequestLine.RequestTarget)
+		fmt.Printf("- Version: %s\n", r.RequestLine.HttpVersion)
 	}
 }

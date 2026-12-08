@@ -6,6 +6,15 @@ import (
 	"io"
 )
 
+var CRLF = []byte("\r\n")
+
+// constant values to be used as errors during the parsing process
+var ERROR_PARSER = fmt.Errorf("error parsing data")
+var ERROR_MALFORMED_REQUEST_LINE = fmt.Errorf("malformed request line")
+var ERROR_UNSUPPORTED_HTTP_VERSION = fmt.Errorf("unsupported HTTP version")
+
+// enum to define the various states of the parser
+// Why doesn't this language have built in enums?
 type parserState string
 
 const (
@@ -14,31 +23,42 @@ const (
 	StateError parserState = "error"
 )
 
+// A struct to represent the first line of an HTTP request
 type RequestLine struct {
 	HttpVersion   string
 	RequestTarget string
 	Method        string
 }
 
+// The encompassing type which will be fleshed out to represent the full fields
+// of an HTTP request
 type Request struct {
 	RequestLine RequestLine
 	state       parserState
 }
 
+// Constructor, sorta, to give us a new predefined HTTP request type/struct
 func newRequest() *Request {
 	return &Request{
 		state: StateInit,
 	}
 }
 
+// General parse method for the HTTP request
 func (r *Request) parse(data []byte) (int, error) {
+	// Keeps track of how many bytes have been read and initially initialized to 0
 	read := 0
 outer:
+	// An infinite loop that breaks when certain conditions are met
 	for {
+		// Using the state of the HTTP request to know what we should do in each case
 		switch r.state {
 			case StateError:
+				// In case of an error, return 0 bytes read and the ERROR_PARSER error
 				return 0, ERROR_PARSER
 			case StateInit:
+				// In the case of StateInit, which is the original state of the HTTP request struct
+				// as per this code base
 				rl, n, err := parseRequestLine(data[read:])
 				if err != nil {
 					return 0, err
@@ -61,21 +81,26 @@ func (r *Request) done() bool {
 	return r.state == StateDone || r.state == StateError
 }
 
-var CRLF = []byte("\r\n")
-
-var ERROR_MALFORMED_REQUEST_LINE = fmt.Errorf("malformed request line")
-var ERROR_PARSER = fmt.Errorf("error parsing data")
-var ERROR_UNSUPPORTED_HTTP_VERSION = fmt.Errorf("unsupported HTTP version")
 
 func parseRequestLine(b []byte) (*RequestLine, int, error) {
+	// Find the index of the series of bits that represent a CRLF
 	idx := bytes.Index(b, CRLF)
-	if idx != -1 {
+	// If we do not find such an index, meaning there is no CRLF, we return nil, 0, nil
+	// where 0 in this case, I think, refers to the number of bits read
+	if idx == -1 {
 		return nil, 0, nil
 	}
 
+	// Keep track of the start line which is done by slicing from the beginning of the
+	// byte array up until the index of the CRLF
 	startLine := b[:idx]
 	read := idx + len(CRLF)
 
+	// Split the start line into slices which are separated by whitespaces
+	/*
+		GET /prime/ 1.1
+	*/
+	// It splits the above http request line into 3 in this case
 	parts := bytes.Split(startLine, []byte(" "))
 	if len(parts) != 3 {
 		return nil, 0, ERROR_MALFORMED_REQUEST_LINE
@@ -95,19 +120,27 @@ func parseRequestLine(b []byte) (*RequestLine, int, error) {
 	return rl, read, nil
 }
 
+// The only public function in this module that we will pass the TCP conn which implements the Reader interface to
 func RequestFromReader(reader io.Reader) (*Request, error) {
+	// initializing a new HTTP request type
 	request := newRequest()
 
+	// empty buffer of 1KB(1024 bytes)
 	buf := make([]byte, 1024)
 	bufLen := 0
 
+	// while the internal state of the HTTP request is not done
 	for !request.done() {
+		// Read into the buffer from the index of bufLen to the end of the buffer if need be
+		// The Read method returns an error if one occurred and the number of bytes(or data) written
 		n, err := reader.Read(buf[bufLen:])
 		if err != nil {
 			return nil, err
 		}
 
+		// increment the bufLen variable by the number of bytes that were written to the buffer
 		bufLen += n
+		// returns the number of bytes read and an error if any
 		readN, err := request.parse(buf[:bufLen])
 		if err != nil {
 			return nil, err
