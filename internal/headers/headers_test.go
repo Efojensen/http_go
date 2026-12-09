@@ -35,4 +35,12 @@ func TestHeaderProtocol(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, 0, n)
 	assert.False(t, done)
+
+	// Test: Multiple headers of the same name
+	headers = NewHeaders()
+	data = []byte("SetPerson: lane-loves-go\r\nSetPerson: prime-loves-zig\r\nSetPerson: tj-loves-ocaml\r\n\r\n")
+	n, done, err = headers.Parse(data)
+	require.NoError(t, err)
+	require.NotNil(t, headers)
+	assert.Equal(t, "lane-loves-go, prime-loves-zig, tj-loves-ocaml", headers.Get("SetPerson"))
 }

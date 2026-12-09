@@ -21,6 +21,7 @@ const (
 	StateInit  parserState = "init"
 	StateDone  parserState = "done"
 	StateError parserState = "error"
+	StateHeaders parserState = "headers"
 )
 
 // A struct to represent the first line of an HTTP request
@@ -69,9 +70,13 @@ outer:
 				r.RequestLine = *rl
 				read += n
 
-				r.state = StateDone
+				r.state = StateHeaders
 			case StateDone:
 				break outer
+			case StateHeaders:
+
+			default:
+				panic("we are not as good as we think we are")
 		}
 	}
 	return read, nil
