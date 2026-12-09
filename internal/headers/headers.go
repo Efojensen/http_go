@@ -1,0 +1,57 @@
+package headers
+
+import (
+	"bytes"
+	"fmt"
+)
+
+type Headers map[string]string
+
+var CAR_RET_LIN_FEED = []byte("\r\n")
+
+func parseHeader(fieldLine []byte) (string, string, error) {
+	parts := bytes.SplitN(fieldLine, []byte(":"), 2)
+	if len(parts) != 2 {
+		return "", "", fmt.Errorf("malformed field line")
+	}
+
+	name := parts[0]
+	value := bytes.TrimSpace(parts[1])
+
+	if bytes.HasSuffix(name, []byte(" ")) {
+		return "", "", fmt.Errorf("malformed field name")
+	}
+
+	return string(name), string(value), nil
+}
+
+func (h Headers) Parse(data []byte) (int, bool, error) {
+	read := 0
+	done := false
+	for {
+		idx := bytes.Index(data[read:], CAR_RET_LIN_FEED)
+		if idx == -1 {
+			break
+		}
+
+		if idx == 0 {
+			done = true
+			read += len(CAR_RET_LIN_FEED)
+			break
+		}
+
+		name, value, err := parseHeader(data[read:idx+read])
+		if err != nil {
+			return 0, false, err
+		}
+
+		read += idx + len(CAR_RET_LIN_FEED)
+		h[name] = value
+
+	}
+	return read, done, nil
+}
+
+func NewHeaders() Headers {
+	return Headers{}
+}
