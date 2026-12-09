@@ -7,7 +7,7 @@ import (
 )
 
 type Headers struct {
-	headers map[string]string;
+	headers map[string]string
 }
 
 func NewHeaders() *Headers {
@@ -17,6 +17,19 @@ func NewHeaders() *Headers {
 }
 
 var CAR_RET_LIN_FEED = []byte("\r\n")
+
+func isToken(str []byte) bool {
+	for _, ch := range str {
+		if ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' {
+			continue
+		}
+		switch ch {
+		case '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~', '@':
+			return false
+		}
+	}
+	return true
+}
 
 func parseHeader(fieldLine []byte) (string, string, error) {
 	parts := bytes.SplitN(fieldLine, []byte(":"), 2)
@@ -57,9 +70,13 @@ func (h *Headers) Parse(data []byte) (int, bool, error) {
 			break
 		}
 
-		name, value, err := parseHeader(data[read:idx+read])
+		name, value, err := parseHeader(data[read : idx+read])
 		if err != nil {
 			return 0, false, err
+		}
+
+		if !isToken([]byte(name)) {
+			return 0, false, fmt.Errorf("malformed header name")
 		}
 
 		read += idx + len(CAR_RET_LIN_FEED)
@@ -68,4 +85,3 @@ func (h *Headers) Parse(data []byte) (int, bool, error) {
 	}
 	return read, done, nil
 }
-
