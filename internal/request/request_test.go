@@ -17,7 +17,7 @@ type chunkReader struct {
 
 // Read reads up to len(p) or numBytesPerRead from the string per call
 // it is useful for simulating reading a variable number of bytes per chunk
-func(cr *chunkReader) Read(p []byte) (n int, err error) {
+func (cr *chunkReader) Read(p []byte) (n int, err error) {
 	if cr.pos >= len(cr.data) {
 		return 0, io.EOF
 	}
@@ -38,7 +38,7 @@ func(cr *chunkReader) Read(p []byte) (n int, err error) {
 
 func TestRequestLineParsFe(t *testing.T) {
 	reader := &chunkReader{
-		data: "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+		data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
 		numBytesPerRead: 3,
 	}
 
@@ -59,5 +59,26 @@ func TestRequestLineParsFe(t *testing.T) {
 
 	// Test: Invalid number of parts in request line
 	_, err = RequestFromReader(strings.NewReader("/coffee HTTP.1,1\r\nHost: localhost"))
+	require.Error(t, err)
+}
+
+func TestParseHeaders(t *testing.T) {
+	reader := &chunkReader{
+		data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+		numBytesPerRead: 3,
+	}
+	r, err := RequestFromReader(reader)
+	require.NoError(t, err)
+	require.NotNil(t, r)
+	assert.Equal(t, "localhost:42069", r.Headers.Get("host"))
+	assert.Equal(t, "curl/7.81.0", r.Headers.Get("user-agent"))
+	assert.Equal(t, "*/*", r.Headers.Get("accept"))
+
+	// Test: Malformed header
+	reader = &chunkReader{
+		data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent : curl/7.81.0\r\naccept: */*\r\n\r\n",
+		numBytesPerRead: 3,
+	}
+	r, err = RequestFromReader(reader)
 	require.Error(t, err)
 }

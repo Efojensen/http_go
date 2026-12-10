@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+
+	"github.com/EfoJensen/http_go/internal/headers"
 )
 
 var CRLF = []byte("\r\n")
@@ -18,9 +20,9 @@ var ERROR_UNSUPPORTED_HTTP_VERSION = fmt.Errorf("unsupported HTTP version")
 type parserState string
 
 const (
-	StateInit  parserState = "init"
-	StateDone  parserState = "done"
-	StateError parserState = "error"
+	StateInit    parserState = "init"
+	StateDone    parserState = "done"
+	StateError   parserState = "error"
 	StateHeaders parserState = "headers"
 )
 
@@ -35,13 +37,15 @@ type RequestLine struct {
 // of an HTTP request
 type Request struct {
 	RequestLine RequestLine
+	Headers     *headers.Headers
 	state       parserState
 }
 
 // Constructor, sorta, to give us a new predefined HTTP request type/struct
 func newRequest() *Request {
 	return &Request{
-		state: StateInit,
+		state:   StateInit,
+		Headers: headers.NewHeaders(),
 	}
 }
 
@@ -52,31 +56,46 @@ func (r *Request) parse(data []byte) (int, error) {
 outer:
 	// An infinite loop that breaks when certain conditions are met
 	for {
+		currentData := data[read:]
 		// Using the state of the HTTP request to know what we should do in each case
 		switch r.state {
-			case StateError:
-				// In case of an error, return 0 bytes read and the ERROR_PARSER error
-				return 0, ERROR_PARSER
-			case StateInit:
-				// In the case of StateInit, which is the original state of the HTTP request struct
-				// as per this code base
-				rl, n, err := parseRequestLine(data[read:])
-				if err != nil {
-					return 0, err
-				}
-				if n == 0 {
-					break outer
-				}
-				r.RequestLine = *rl
-				read += n
-
-				r.state = StateHeaders
-			case StateDone:
+		case StateError:
+			// In case of an error, return 0 bytes read and the ERROR_PARSER error
+			return 0, ERROR_PARSER
+		case StateInit:
+			// In the case of StateInit, which is the original state of the HTTP request struct
+			// as per this code base
+			rl, n, err := parseRequestLine(currentData)
+			if err != nil {
+				return 0, err
+			}
+			if n == 0 {
 				break outer
-			case StateHeaders:
+			}
+			r.RequestLine = *rl
+			read += n
 
-			default:
-				panic("we are not as good as we think we are")
+			r.state = StateHeaders
+		case StateDone:
+			break outer
+		case StateHeaders:
+			n, done, err := r.Headers.Parse(currentData)
+			if err != nil {
+				r.state = StateError
+				return 0, err
+			}
+
+			if n == 0 {
+				break outer
+			}
+
+			read += n
+			if done {
+				r.state = StateDone
+			}
+
+		default:
+			panic("we are not as good as we think we are")
 		}
 	}
 	return read, nil
@@ -85,7 +104,6 @@ outer:
 func (r *Request) done() bool {
 	return r.state == StateDone || r.state == StateError
 }
-
 
 func parseRequestLine(b []byte) (*RequestLine, int, error) {
 	// Find the index of the series of bits that represent a CRLF

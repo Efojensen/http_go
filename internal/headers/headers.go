@@ -16,7 +16,7 @@ func NewHeaders() *Headers {
 	}
 }
 
-var CAR_RET_LIN_FEED = []byte("\r\n")
+var CRG_RET_LIN_FEED = []byte("\r\n")
 
 func isToken(str []byte) bool {
 	for _, ch := range str {
@@ -24,7 +24,7 @@ func isToken(str []byte) bool {
 			continue
 		}
 		switch ch {
-		case '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~', '@':
+		case '#', '$', '%', '&', '\'', '*', '+', '.', '^', '_', '`', '|', '~', '@':
 			return false
 		}
 	}
@@ -51,6 +51,12 @@ func (h *Headers) Get(name string) string {
 	return h.headers[strings.ToLower(name)]
 }
 
+func (h *Headers) ForEach(cb func(n, v string)) {
+	for n, v := range h.headers {
+		cb(n, v)
+	}
+}
+
 func (h *Headers) Set(key, value string) {
 	key = strings.ToLower(key)
 
@@ -65,14 +71,14 @@ func (h *Headers) Parse(data []byte) (int, bool, error) {
 	read := 0
 	done := false
 	for {
-		idx := bytes.Index(data[read:], CAR_RET_LIN_FEED)
+		idx := bytes.Index(data[read:], CRG_RET_LIN_FEED)
 		if idx == -1 {
 			break
 		}
 
 		if idx == 0 {
 			done = true
-			read += len(CAR_RET_LIN_FEED)
+			read += len(CRG_RET_LIN_FEED)
 			break
 		}
 
@@ -85,7 +91,7 @@ func (h *Headers) Parse(data []byte) (int, bool, error) {
 			return 0, false, fmt.Errorf("malformed header name")
 		}
 
-		read += idx + len(CAR_RET_LIN_FEED)
+		read += idx + len(CRG_RET_LIN_FEED)
 		h.Set(name, value)
 
 	}
