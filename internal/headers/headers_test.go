@@ -14,9 +14,12 @@ func TestHeaderProtocol(t *testing.T) {
 	n, done, err := headers.Parse(data)
 	require.NoError(t, err)
 	require.NotNil(t, headers)
-	assert.Equal(t, "localhost:42069", headers.Get("Host"))
-	assert.Equal(t, "barbar", headers.Get("FooFoo"))
-	assert.Equal(t, "", headers.Get("MissingKey"))
+	val, _ := headers.Get("Host")
+	assert.Equal(t, "localhost:42069", val)
+	val, _ = headers.Get("FooFoo")
+	assert.Equal(t, "barbar",val)
+	val, _ = headers.Get("MissingKey")
+	assert.Equal(t, "", val)
 	assert.Equal(t, 43, n)
 	assert.True(t, done)
 
@@ -42,5 +45,6 @@ func TestHeaderProtocol(t *testing.T) {
 	n, done, err = headers.Parse(data)
 	require.NoError(t, err)
 	require.NotNil(t, headers)
-	assert.Equal(t, "lane-loves-go, prime-loves-zig, tj-loves-ocaml", headers.Get("SetPerson"))
+	val, _ = headers.Get("SetPerson")
+	assert.Equal(t, "lane-loves-go, prime-loves-zig, tj-loves-ocaml", val)
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strconv"
 
 	"github.com/EfoJensen/http_go/internal/headers"
 )
@@ -22,6 +23,7 @@ type parserState string
 const (
 	StateInit    parserState = "init"
 	StateDone    parserState = "done"
+	StateBody    parserState = "body"
 	StateError   parserState = "error"
 	StateHeaders parserState = "headers"
 )
@@ -38,7 +40,21 @@ type RequestLine struct {
 type Request struct {
 	RequestLine RequestLine
 	Headers     *headers.Headers
+	Body        string
 	state       parserState
+}
+
+func getIntHeader(headers *headers.Headers, name string, defaultValue int) int {
+	valueStr, exists := headers.Get(name)
+	if !exists {
+		return defaultValue
+	}
+
+	value, err := strconv.Atoi(valueStr)
+	if err != nil {
+		return defaultValue
+	}
+	return value
 }
 
 // Constructor, sorta, to give us a new predefined HTTP request type/struct
@@ -46,7 +62,13 @@ func newRequest() *Request {
 	return &Request{
 		state:   StateInit,
 		Headers: headers.NewHeaders(),
+		Body:    "",
 	}
+}
+
+func (r *Request) hasBody() bool {
+	length := getIntHeader(r.Headers, "content-length", 0)
+	return length > 0
 }
 
 // General parse method for the HTTP request
@@ -57,6 +79,9 @@ outer:
 	// An infinite loop that breaks when certain conditions are met
 	for {
 		currentData := data[read:]
+		if len(currentData) == 0 {
+			break
+		}
 		// Using the state of the HTTP request to know what we should do in each case
 		switch r.state {
 		case StateError:
@@ -67,6 +92,7 @@ outer:
 			// as per this code base
 			rl, n, err := parseRequestLine(currentData)
 			if err != nil {
+				r.state = StateError
 				return 0, err
 			}
 			if n == 0 {
@@ -91,6 +117,23 @@ outer:
 
 			read += n
 			if done {
+				if r.hasBody() {
+					r.state = StateBody
+				} else {
+					r.state = StateDone
+				}
+			}
+		case StateBody:
+			length := getIntHeader(r.Headers, "content-length", 0)
+			if length == 0 {
+				panic("chunk not implemented")
+			}
+			remaining := min(length - len(r.Body), len(currentData))
+			r.Body += string(currentData[:remaining])
+
+			read += remaining
+
+			if len(r.Body) == length {
 				r.state = StateDone
 			}
 
