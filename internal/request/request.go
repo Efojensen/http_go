@@ -72,6 +72,7 @@ func (r *Request) hasBody() bool {
 }
 
 // General parse method for the HTTP request
+// This below is the STATE MACHINE!
 func (r *Request) parse(data []byte) (int, error) {
 	// Keeps track of how many bytes have been read and initially initialized to 0
 	read := 0
